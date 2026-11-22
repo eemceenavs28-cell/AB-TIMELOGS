@@ -5,7 +5,7 @@
  */
 
 // >>> CHANGE THIS to your own secret admin PIN <<<
-const ADMIN_PIN = "CHANGE-THIS";
+const ADMIN_PIN = "101621";
 
 const KEYS = ["ami", "lo", "li", "po", "ot"];
 
