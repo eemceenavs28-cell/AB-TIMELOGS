@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Attendance Log</title>
+<style>
+:root{--bg:#fff0f6;--card:#fff;--tx:#3a1428;--mu:#8a5a72;--bd:#f6cfe0;--pri:#e91e8c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#241019;--card:#331824;--tx:#ffe8f3;--mu:#d9a3bd;--bd:#55263c;--pri:#ff4fa8}}
+:root[data-theme="dark"]{--bg:#241019;--card:#331824;--tx:#ffe8f3;--mu:#d9a3bd;--bd:#55263c;--pri:#ff4fa8}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:4px 0 2px}h2{font-size:16px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mu);margin:8px 0 4px}
+input,select,button{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+button{cursor:pointer;border:0;background:var(--pri);color:#fff;font-weight:600}
+button.sec{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+.tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}.tabs button{background:var(--card);color:var(--mu);border:1px solid var(--bd);white-space:nowrap;padding:10px 14px;width:auto;flex:1}
+.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.clock{text-align:center;margin-bottom:8px}.clock b{font-size:34px;display:block}.clock span{color:var(--mu)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.grid button{padding:16px 6px;font-size:17px;line-height:1.2;color:#fff}
+.grid button small{display:block;font-weight:400;font-size:13px;margin-top:3px}
+.b1{background:#0a2f73!important}.b2{background:#0f4aa8!important}.b3{background:#1a65d0!important}.b4{background:#2f7fe0!important}.b5{background:#4a96e8!important}
+.grid .done{opacity:.55}.grid button:last-child{grid-column:1/-1}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--bd)}
+.row:first-child{border-top:0}.row .x{width:36px;padding:6px;background:none;color:var(--mu);border:1px solid var(--bd)}
+.muted{color:var(--mu);font-size:14px}.add{display:flex;gap:8px}.add button{width:90px}
+#msg{min-height:20px;font-size:14px;margin-top:8px;text-align:center;color:var(--pri)}
+.day{border-top:1px solid var(--bd);padding:10px 0}.day:first-child{border-top:0}.day b{display:block;margin-bottom:4px}
+.day .r{display:flex;justify-content:space-between;font-size:15px;padding:2px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🕘 Attendance Log 💙</h1>
+<div id="st" class="muted" style="margin-bottom:10px"></div>
+
+<div id="setup" class="card" hidden><b>Setup needed</b><p class="muted">Open index.html and paste your Google Apps Script web app link into <code>API_URL</code> at the top of the script.</p></div>
+
+<div id="login" class="card" hidden>
+  <h2>Log in (one time on this phone)</h2>
+  <label for="nm">Your name</label><select id="nm"></select>
+  <label for="pin">Your PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN from your employer">
+  <div style="margin-top:12px"><button id="goLogin">Log in</button></div>
+  <div id="lmsg" class="muted" style="color:var(--pri);margin-top:8px"></div>
+</div>
+
+<div id="app" hidden>
+  <div class="tabs" id="tabs"><button data-t="clock" class="on">Clock</button><button data-t="my">My Logs</button></div>
+  <div id="clock">
+    <div class="card">
+      <div class="clock"><b id="clk">--:--</b><span id="dt"></span></div>
+      <div style="text-align:center"><div class="muted">Logged in as</div><b id="whoN" style="font-size:20px"></b><br>
+        <button class="sec" id="out" style="width:auto;padding:6px 14px;margin-top:6px;font-weight:400">Not you? Log out</button></div>
+      <div class="grid" id="btns"></div>
+      <div id="msg"></div>
+    </div>
+  </div>
+  <div id="my" hidden>
+    <div class="card"><h2>My records</h2>
+      <label for="mm" style="margin-top:0">Month</label><input type="month" id="mm">
+      <div id="myl" style="margin-top:8px"></div>
+      <div style="margin-top:10px"><button class="sec" id="xm">⬇ Download my logs (Excel)</button></div>
+      <div id="mmsg" class="muted" style="text-align:center;margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+
+<div id="admin" class="card" hidden>
+  <h2>Admin</h2>
+  <div id="aLogin"><label for="ap" style="margin-top:0">Admin PIN</label><input id="ap" type="password" autocomplete="off">
+    <div style="margin-top:10px"><button id="aGo">Open</button></div></div>
+  <div id="aMain" hidden>
+    <label for="vd" style="margin-top:0">Date</label><input type="date" id="vd">
+    <div id="list" style="margin-top:8px"></div>
+    <div style="margin-top:10px"><button id="xl">⬇ Download Excel (all dates)</button></div>
+    <div style="margin-top:8px"><button class="sec" id="xmn">This month only</button></div>
+    <div style="margin-top:8px"><button class="sec" id="xd">This date only</button></div>
+    <p class="muted">Add or remove staff and PINs in your Google Sheet (Staff tab).</p>
+    <button class="sec" id="aOut">Close admin</button>
+  </div>
+  <div id="amsg" class="muted" style="color:var(--pri);margin-top:8px"></div>
+</div>
+<p style="text-align:center" class="muted"><a href="#" id="adm" style="color:var(--mu)">Admin</a></p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script>
+// >>> PASTE your Google Apps Script web app link here (it ends with /exec) <<<
+const API_URL="PASTE_YOUR_WEB_APP_URL_HERE";
+
+const $=id=>document.getElementById(id);
+const A=[["ami","Clock In - AM","b1"],["lo","Clock Out - Lunch","b2"],["li","Clock In - Lunch","b3"],["po","Clock Out - PM","b4"],["ot","Clock Out - OT","b5"]];
+const LBL=Object.fromEntries(A.map(a=>[a[0],a[1]]));
+const p2=n=>String(n).padStart(2,"0");
+const dstr=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const t12=t=>{const[h,m]=t.split(":").map(Number);return (h%12||12)+":"+p2(m)+" "+(h<12?"AM":"PM")};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const say=(id,t)=>{$(id).textContent=t};
+function msg(t){say("msg",t);setTimeout(()=>{if($("msg").textContent===t)say("msg","")},4000)}
+function ask(text,yes){return new Promise(res=>{
+  const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:99";
+  o.innerHTML='<div style="background:var(--card);color:var(--tx);border-radius:14px;padding:18px;max-width:340px;width:100%"><p style="margin:0 0 14px"></p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="sec" id="aN">Cancel</button><button id="aY"></button></div></div>';
+  o.querySelector("p").textContent=text;o.querySelector("#aY").textContent=yes||"Yes, delete";document.body.appendChild(o);
+  const done=v=>{o.remove();res(v)};o.querySelector("#aN").onclick=()=>done(false);o.querySelector("#aY").onclick=()=>done(true)})}
+
+async function api(body){
+  try{const r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
+    return await r.json()}
+  catch(e){return {ok:false,net:true,error:"No internet or the server did not answer. Please try again."}}
+}
+
+let me=null,mine={},ap="",all=[];
+try{me=JSON.parse(localStorage.getItem("att_login")||"null")}catch(e){}
+const cur=()=>dstr(new Date()).slice(0,7);
+$("mm").value=cur();$("vd").value=dstr(new Date());
+
+function tick(){const d=new Date();$("clk").textContent=t12(p2(d.getHours())+":"+p2(d.getMinutes()));$("dt").textContent=d.toLocaleDateString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric"})}
+setInterval(tick,1000);tick();
+
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  for(const x of document.querySelectorAll("#tabs button"))x.className=x===b?"on":"";
+  $("clock").hidden=b.dataset.t!=="clock";$("my").hidden=b.dataset.t!=="my";
+  if(b.dataset.t==="my")load($("mm").value)};
+
+function drawClock(){
+  const today=dstr(new Date()),L=mine[today.slice(0,7)]||[];
+  $("btns").innerHTML=A.map(([k,l,c])=>{const x=L.find(z=>z.d===today&&z.k===k);
+    return `<button class="${c}${x?" done":""}" data-k="${k}">${l}<small>${x?"✓ "+t12(x.t):"Tap to log"}</small></button>`}).join("")}
+function drawMy(){
+  const m=$("mm").value,L=mine[m]||[],days=[...new Set(L.map(x=>x.d))].sort().reverse();
+  $("myl").innerHTML=days.length?days.map(d=>`<div class="day"><b>${new Date(d+"T00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"})}</b>${A.map(([k,l])=>{const x=L.find(z=>z.d===d&&z.k===k);return `<div class="r"><span>${l}</span><span>${x?t12(x.t):"—"}</span></div>`}).join("")}</div>`).join(""):'<div class="muted">No logs this month.</div>'}
+async function load(m){
+  const r=await api({action:"mylogs",name:me.n,pin:me.p,month:m});
+  if(r.ok)mine[m]=r.logs;else if(!r.net){say("msg",r.error)}
+  drawClock();drawMy()}
+$("mm").onchange=()=>load($("mm").value);
+
+$("btns").onclick=async e=>{const b=e.target.closest("button");if(!b)return;punch(b.dataset.k,false)};
+let busy=false;
+async function punch(k,replace){
+  if(busy)return;busy=true;
+  const r=await api({action:"log",name:me.n,pin:me.p,key:k,replace:!!replace});
+  busy=false;
+  if(r.ok){msg("✓ "+LBL[k]+" at "+t12(r.time));await load(cur())}
+  else if(r.dup){if(await ask("You already logged "+LBL[k]+" today at "+t12(r.time)+". Replace it with the current time?","Yes, replace"))punch(k,true)}
+  else msg(r.error||"Could not save.")}
+
+$("out").onclick=async()=>{if(!(await ask("Log out of this phone?","Yes, log out")))return;
+  try{localStorage.removeItem("att_login")}catch(e){}me=null;mine={};start()};
+
+async function showLogin(){
+  $("app").hidden=true;$("login").hidden=false;
+  const r=await api({action:"staff"});
+  $("nm").innerHTML='<option value="">— Choose your name —</option>'+((r.names||[]).map(n=>`<option>${esc(n)}</option>`).join(""));
+  if(!r.ok)say("lmsg",r.error||"Could not load names.")}
+$("goLogin").onclick=async()=>{
+  const n=$("nm").value,p=$("pin").value.trim();if(!n||!p)return say("lmsg","Choose your name and enter your PIN.");
+  say("lmsg","Checking…");const r=await api({action:"login",name:n,pin:p});
+  if(r.ok){me={n,p};try{localStorage.setItem("att_login",JSON.stringify(me))}catch(e){}$("pin").value="";say("lmsg","");enter()}
+  else say("lmsg",r.error||"Wrong PIN.")};
+function enter(){$("login").hidden=true;$("app").hidden=false;$("whoN").textContent=me.n;load(cur())}
+async function start(){
+  say("st","");
+  if(API_URL.indexOf("PASTE")===0){$("setup").hidden=false;return}
+  if(me){$("login").hidden=true;$("app").hidden=false;$("whoN").textContent=me.n;
+    const r=await api({action:"login",name:me.n,pin:me.p});
+    if(r.ok||r.net){if(r.net)say("st","Offline. Check your internet.");load(cur());return}
+    try{localStorage.removeItem("att_login")}catch(e){}me=null}
+  showLogin()}
+
+// ---------- Admin ----------
+$("adm").onclick=e=>{e.preventDefault();$("admin").hidden=!$("admin").hidden};
+$("aOut").onclick=()=>{ap="";all=[];$("aMain").hidden=true;$("aLogin").hidden=false;$("ap").value="";$("admin").hidden=true};
+async function fetchAll(){const r=await api({action:"all",adminPin:ap});if(r.ok){all=r.logs;drawAdmin()}else say("amsg",r.error||"Could not load.");return r.ok}
+$("aGo").onclick=async()=>{ap=$("ap").value.trim();say("amsg","Checking…");
+  if(await fetchAll()){say("amsg","");$("aLogin").hidden=true;$("aMain").hidden=false}else ap=""};
+$("vd").onchange=drawAdmin;
+function drawAdmin(){
+  const vd=$("vd").value,L=all.filter(x=>x.d===vd).sort((a,b)=>a.n.localeCompare(b.n)||(a.ts-b.ts));
+  $("list").innerHTML=L.length?L.map(x=>`<div class="row"><span><b>${esc(x.n)}</b><br><span class="muted">${LBL[x.k]||x.k}</span></span><b>${t12(x.t)}</b><button class="x" data-id="${esc(x.id)}">✕</button></div>`).join(""):'<div class="muted">No logs for this date.</div>'}
+$("list").onclick=async e=>{const b=e.target.closest(".x");if(!b||!(await ask("Delete this log?")))return;
+  const r=await api({action:"delete",adminPin:ap,id:b.dataset.id});if(!r.ok)say("amsg",r.error||"Could not delete.");await fetchAll()};
+async function dl(L,name,out){
+  if(!L.length)return say(out,"Nothing to export yet.");
+  if(typeof ExcelJS==="undefined")return say(out,"Excel library did not load. Check your internet.");
+  const buf=await buildPretty(L);
+  const blob=new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name+".xlsx";document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);say(out,"")}
+$("xl").onclick=async()=>{await fetchAll();dl(all,"attendance-all","amsg")};
+$("xmn").onclick=async()=>{await fetchAll();const m=$("vd").value.slice(0,7);dl(all.filter(x=>x.d.startsWith(m)),"attendance-"+m,"amsg")};
+$("xd").onclick=async()=>{await fetchAll();dl(all.filter(x=>x.d===$("vd").value),"attendance-"+$("vd").value,"amsg")};
+$("xm").onclick=()=>dl(mine[$("mm").value]||[],"attendance-"+me.n.replace(/[^a-zA-Z0-9]/g,"_")+"-"+$("mm").value,"mmsg");
+
+async function buildPretty(L){
+  L=L.slice().sort((a,b)=>a.ts-b.ts);
+  const grp={};L.forEach(x=>{const g=x.d+"|"+x.n;(grp[g]=grp[g]||{d:x.d,n:x.n})[x.k]=x.t});
+  const R=Object.values(grp).sort((a,b)=>a.d.localeCompare(b.d)||a.n.localeCompare(b.n));
+  const D=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(Date.UTC(y,m-1,d))};
+  const fd=s=>D(s).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric",timeZone:"UTC"});
+  const fr=t=>{if(!t)return null;const[h,m,s]=t.split(":").map(Number);return (h*3600+m*60+s)/86400};
+  const hh=(a,b)=>a!=null&&b!=null?(b-a)*24:0,r2=n=>Math.round(n*100)/100;
+  const ds=L.map(x=>x.d).sort();
+  const period=ds.length?(ds[0]===ds[ds.length-1]?fd(ds[0]):fd(ds[0])+" to "+fd(ds[ds.length-1])):"";
+  const sub="Period: "+period+"     |     Generated: "+new Date().toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});
+  const wb=new ExcelJS.Workbook();wb.creator="AQUABEST";
+  const HR="0.00",DT="mmm dd, yyyy",TM="h:mm AM/PM";
+  const thin={style:"thin",color:{argb:"FFF48FB1"}},BD={top:thin,bottom:thin,left:thin,right:thin};
+  const fill=c=>({type:"pattern",pattern:"solid",fgColor:{argb:c}});
+  const val=c=>c&&typeof c==="object"&&"result" in c?c.result:c;
+  const colL=i=>String.fromCharCode(65+i);
+  function sheet(name,title,cols,rows){
+    const n=cols.length,ws=wb.addWorksheet(name,{views:[{state:"frozen",ySplit:4,showGridLines:false}],pageSetup:{orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0}});
+    cols.forEach((c,i)=>ws.getColumn(i+1).width=c.w);
+    ws.mergeCells(1,1,1,n);const t=ws.getCell(1,1);t.value=title;t.font={name:"Calibri",bold:true,size:16,color:{argb:"FFFFFFFF"}};t.fill=fill("FFAD1457");t.alignment={vertical:"middle",horizontal:"left",indent:1};ws.getRow(1).height=32;
+    ws.mergeCells(2,1,2,n);const u=ws.getCell(2,1);u.value=sub;u.font={name:"Calibri",italic:true,size:10,color:{argb:"FF880E4F"}};u.fill=fill("FFFCE4EC");u.alignment={vertical:"middle",horizontal:"left",indent:1};ws.getRow(2).height=20;
+    ws.getRow(3).height=6;
+    const h=ws.getRow(4);h.height=30;
+    cols.forEach((c,i)=>{const x=h.getCell(i+1);x.value=c.h;x.font={name:"Calibri",bold:true,size:11,color:{argb:"FFFFFFFF"}};x.fill=fill("FFEC407A");x.alignment={vertical:"middle",horizontal:"center",wrapText:true};x.border=BD});
+    if(!rows.length){ws.mergeCells(5,1,5,n);const x=ws.getCell(5,1);x.value="No records";x.font={name:"Calibri",italic:true,color:{argb:"FF8A5A72"}};x.alignment={horizontal:"center"};return}
+    rows.forEach((r,ri)=>{const row=ws.getRow(5+ri);row.height=20;
+      cols.forEach((c,i)=>{const x=row.getCell(i+1);x.value=r[i]===""?null:r[i];if(c.fmt)x.numFmt=c.fmt;
+        const bad=val(r[i])==="Incomplete";
+        x.font={name:"Calibri",size:11,bold:bad,color:{argb:bad?"FFC62828":"FF3A1428"}};x.fill=fill(ri%2?"FFFCE4EC":"FFFFFFFF");x.border=BD;x.alignment={vertical:"middle",horizontal:c.al||"left",indent:c.al?0:1}})});
+    const last=4+rows.length,tr=ws.getRow(last+1);tr.height=24;
+    cols.forEach((c,i)=>{const x=tr.getCell(i+1);
+      if(i===0)x.value="TOTAL";
+      else if(c.sum){const tot=rows.reduce((a,r)=>a+(+val(r[i])||0),0);x.value={formula:`SUM(${colL(i)}5:${colL(i)}${last})`,result:r2(tot)};if(c.fmt)x.numFmt=c.fmt}
+      x.font={name:"Calibri",bold:true,size:12,color:{argb:"FF880E4F"}};x.fill=fill("FFF8BBD0");
+      x.border={top:{style:"medium",color:{argb:"FFAD1457"}},bottom:{style:"medium",color:{argb:"FFAD1457"}},left:thin,right:thin};
+      x.alignment={vertical:"middle",horizontal:i===0?"left":(c.al||"left"),indent:i===0?1:0}});
+    ws.autoFilter={from:{row:4,column:1},to:{row:4+rows.length,column:n}};
+  }
+  const N=R.length+4,DA="'Daily Attendance'!";
+  const calc=r=>{const c=fr(r.ami),d=fr(r.lo),e=fr(r.li),f=fr(r.po),g=fr(r.ot);
+    return {c,d,e,f,g,reg:r2((d==null&&e==null&&c!=null&&f!=null)?(f-c)*24:hh(c,d)+hh(e,f)),ot:r2(hh(f,g))}};
+  const sum={};
+  const dRows=R.map((r,i)=>{const n=5+i,k=calc(r),o=sum[r.n]=sum[r.n]||{days:0,reg:0,ot:0};
+    if(k.reg+k.ot>0)o.days++;o.reg+=k.reg;o.ot+=k.ot;
+    return [D(r.d),r.n,k.c,k.d,k.e,k.f,k.g,
+      {formula:`ROUND(IF(AND(D${n}="",E${n}="",C${n}<>"",F${n}<>""),(F${n}-C${n})*24,IF(AND(C${n}<>"",D${n}<>""),(D${n}-C${n})*24,0)+IF(AND(E${n}<>"",F${n}<>""),(F${n}-E${n})*24,0)),2)`,result:k.reg},
+      {formula:`ROUND(IF(AND(F${n}<>"",G${n}<>""),(G${n}-F${n})*24,0),2)`,result:k.ot},
+      {formula:`ROUND(H${n}+I${n},2)`,result:r2(k.reg+k.ot)},
+      {formula:`IF(OR(C${n}="",F${n}=""),"Incomplete","")`,result:(k.c==null||k.f==null)?"Incomplete":""}]});
+  const nm=Object.keys(sum).sort((a,b)=>a.localeCompare(b));
+  const sRows=nm.map((x,i)=>{const n=5+i,o=sum[x],rg=(c)=>`${DA}$${c}$5:$${c}$${N}`;
+    return [x,{formula:`COUNTIFS(${rg("B")},A${n},${rg("J")},">0")`,result:o.days},
+      {formula:`SUMIFS(${rg("H")},${rg("B")},A${n})`,result:r2(o.reg)},
+      {formula:`SUMIFS(${rg("I")},${rg("B")},A${n})`,result:r2(o.ot)},
+      {formula:`SUMIFS(${rg("J")},${rg("B")},A${n})`,result:r2(o.reg+o.ot)}]});
+  sheet("Summary","AQUABEST  ·  Attendance Summary",[
+    {h:"Employee",w:28},{h:"Days Worked",w:14,fmt:"0",al:"center",sum:1},{h:"Regular Hours",w:16,fmt:HR,al:"center",sum:1},
+    {h:"OT Hours",w:13,fmt:HR,al:"center",sum:1},{h:"Total Hours",w:14,fmt:HR,al:"center",sum:1}],sRows);
+  const tc={w:15,fmt:TM,al:"center"};
+  sheet("Daily Attendance","AQUABEST  ·  Daily Attendance & Worked Hours",[
+    {h:"Date",w:14,fmt:DT,al:"center"},{h:"Name",w:24},{h:"Clock In - AM",...tc},{h:"Clock Out - Lunch",...tc},{h:"Clock In - Lunch",...tc},
+    {h:"Clock Out - PM",...tc},{h:"Clock Out - OT",...tc},{h:"Regular Hours",w:13,fmt:HR,al:"center",sum:1},{h:"OT Hours",w:11,fmt:HR,al:"center",sum:1},
+    {h:"Total Hours",w:12,fmt:HR,al:"center",sum:1},{h:"Remarks",w:13,al:"center"}],dRows);
+  sheet("All Logs","AQUABEST  ·  All Clock Logs",[
+    {h:"Date",w:14,fmt:DT,al:"center"},{h:"Name",w:26},{h:"Action",w:22},{h:"Time",w:14,fmt:TM,al:"center"}],
+    L.map(x=>[D(x.d),x.n,LBL[x.k]||x.k,fr(x.t)]));
+  return await wb.xlsx.writeBuffer();
+}
+
+start();
+</script>
+</body>
+</html>
