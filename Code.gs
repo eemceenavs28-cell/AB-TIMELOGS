@@ -5,7 +5,7 @@
  */
 
 // >>> CHANGE THIS to your own secret admin PIN <<<
-const ADMIN_PIN = "CHANGE-THIS";
+const ADMIN_PIN = "101621";
 
 const KEYS = ["ami", "lo", "li", "po", "ot"];
 const LABELS = { ami: "CLOCK IN - AM", lo: "CLOCK OUT - LUNCH", li: "CLOCK IN - LUNCH", po: "CLOCK OUT - PM", ot: "CLOCK OUT - OT" };
