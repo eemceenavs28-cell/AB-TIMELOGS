@@ -27,7 +27,10 @@ button.sec{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
 .grid .done{opacity:.55}.grid button:last-child{grid-column:1/-1}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--bd)}
 .row:first-child{border-top:0}.row .x{width:36px;padding:6px;background:none;color:var(--mu);border:1px solid var(--bd)}
-.muted{color:var(--mu);font-size:14px}.add{display:flex;gap:8px}.add button{width:90px}
+.muted{color:var(--mu);font-size:14px}
+.row .eb{width:auto;padding:6px 10px;font-size:12px;background:none;color:var(--tx);border:1px solid var(--bd);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{width:auto;padding:7px 12px;font-size:13px;background:var(--bg);color:var(--tx);border:1px solid var(--bd);font-weight:600}.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.bdg{display:inline-block;padding:1px 8px;border-radius:9px;font-size:11px;font-weight:700;color:#fff}.bE{background:#1a65d0}.bA{background:#12926a}.bD{background:#c62828}.bR{background:#e68a00}.add{display:flex;gap:8px}.add button{width:90px}
 #msg{min-height:20px;font-size:14px;margin-top:8px;text-align:center;color:var(--pri)}
 .day{border-top:1px solid var(--bd);padding:10px 0}.day:first-child{border-top:0}.day b{display:block;margin-bottom:4px}
 .day .r{display:flex;justify-content:space-between;font-size:15px;padding:2px 0}
@@ -35,7 +38,7 @@ button.sec{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
 </head>
 <body>
 <div class="wrap">
-<h1>🕘 Attendance Log 💙</h1>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1>🕘 Attendance Log 💙</h1><a href="#" id="adm" class="chip" style="display:inline-block;text-decoration:none;white-space:nowrap">🔒 Admin</a></div>
 <div id="st" class="muted" style="margin-bottom:10px"></div>
 
 <div id="setup" class="card" hidden><b>Setup needed</b><p class="muted">Open index.html and paste your Google Apps Script web app link into <code>API_URL</code> at the top of the script.</p></div>
@@ -76,15 +79,20 @@ button.sec{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
   <div id="aMain" hidden>
     <label for="vd" style="margin-top:0">Date</label><input type="date" id="vd">
     <div id="list" style="margin-top:8px"></div>
+    <div style="margin-top:10px"><button class="sec" id="addLog">＋ Add a missing log</button></div>
     <div style="margin-top:10px"><button id="xl">⬇ Download Excel (all dates)</button></div>
     <div style="margin-top:8px"><button class="sec" id="xmn">This month only</button></div>
     <div style="margin-top:8px"><button class="sec" id="xd">This date only</button></div>
+    <h2 style="margin-top:18px">Activity log</h2>
+    <p class="muted" style="margin:0 0 8px">Every admin edit, manual add, delete and replaced clock time is recorded here.</p>
+    <div class="chips" id="actF" style="margin-bottom:8px"></div><div id="actL"></div>
+    <button class="sec" id="actMore" hidden style="margin-top:8px">Show more</button>
     <p class="muted">Add or remove staff and PINs in your Google Sheet (Staff tab).</p>
     <button class="sec" id="aOut">Close admin</button>
   </div>
   <div id="amsg" class="muted" style="color:var(--pri);margin-top:8px"></div>
 </div>
-<p style="text-align:center" class="muted"><a href="#" id="adm" style="color:var(--mu)">Admin</a></p>
+
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
@@ -173,17 +181,48 @@ async function start(){
   showLogin()}
 
 // ---------- Admin ----------
-$("adm").onclick=e=>{e.preventDefault();$("admin").hidden=!$("admin").hidden};
+$("adm").onclick=e=>{e.preventDefault();$("admin").hidden=!$("admin").hidden;if(!$("admin").hidden)$("admin").scrollIntoView({behavior:"smooth",block:"start"})};
 $("aOut").onclick=()=>{ap="";all=[];$("aMain").hidden=true;$("aLogin").hidden=false;$("ap").value="";$("admin").hidden=true};
 async function fetchAll(){const r=await api({action:"all",adminPin:ap});if(r.ok){all=r.logs;drawAdmin()}else say("amsg",r.error||"Could not load.");return r.ok}
 $("aGo").onclick=async()=>{ap=$("ap").value.trim();say("amsg","Checking…");
-  if(await fetchAll()){say("amsg","");$("aLogin").hidden=true;$("aMain").hidden=false}else ap=""};
+  if(await fetchAll()){say("amsg","");$("aLogin").hidden=true;$("aMain").hidden=false;fetchAct()}else ap=""};
 $("vd").onchange=drawAdmin;
 function drawAdmin(){
   const vd=$("vd").value,L=all.filter(x=>x.d===vd).sort((a,b)=>a.n.localeCompare(b.n)||(a.ts-b.ts));
-  $("list").innerHTML=L.length?L.map(x=>`<div class="row"><span><b>${esc(x.n)}</b><br><span class="muted">${LBL[x.k]||x.k}</span></span><b>${t12(x.t)}</b><button class="x" data-id="${esc(x.id)}">✕</button></div>`).join(""):'<div class="muted">No logs for this date.</div>'}
-$("list").onclick=async e=>{const b=e.target.closest(".x");if(!b||!(await ask("Delete this log?")))return;
-  const r=await api({action:"delete",adminPin:ap,id:b.dataset.id});if(!r.ok)say("amsg",r.error||"Could not delete.");await fetchAll()};
+  $("list").innerHTML=L.length?L.map(x=>`<div class="row"><span><b>${esc(x.n)}</b><br><span class="muted">${LBL[x.k]||x.k}</span></span><b>${t12(x.t)}</b><button class="eb" data-id="${esc(x.id)}">Edit</button><button class="x" data-id="${esc(x.id)}">✕</button></div>`).join(""):'<div class="muted">No logs for this date.</div>'}
+function logForm(title,x,names){return new Promise(res=>{
+  const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:99";
+  const kopts=A.map(([k,l])=>`<option value="${k}"${x.k===k?" selected":""}>${l}</option>`).join("");
+  const nsel=names?`<label>Employee</label><select id="fN">${names.map(n=>`<option>${esc(n)}</option>`).join("")}</select>`:"";
+  o.innerHTML=`<div style="background:var(--card);color:var(--tx);border-radius:14px;padding:18px;max-width:340px;width:100%;max-height:90vh;overflow:auto"><p style="margin:0 0 4px;font-weight:600">${esc(title)}</p>${nsel}<label>Date</label><input type="date" id="fD" value="${x.d}"><label>Clock type</label><select id="fK">${kopts}</select><label>Time</label><input type="time" step="1" id="fT" value="${x.t}"><div id="fE" class="muted" style="color:var(--pri);margin-top:6px"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button class="sec" id="fC">Cancel</button><button id="fS">Save</button></div></div>`;
+  document.body.appendChild(o);
+  o.querySelector("#fC").onclick=()=>{o.remove();res(null)};
+  o.querySelector("#fS").onclick=()=>{const v={date:o.querySelector("#fD").value,key:o.querySelector("#fK").value,time:o.querySelector("#fT").value,name:names?o.querySelector("#fN").value:""};
+    if(!v.date||!v.time){o.querySelector("#fE").textContent="Please fill in the date and time.";return}o.remove();res(v)}})}
+$("list").onclick=async e=>{
+  const eb=e.target.closest(".eb"),b=e.target.closest(".x");
+  if(eb){const x=all.find(z=>z.id===eb.dataset.id);if(!x)return;
+    const v=await logForm("Edit log - "+x.n,{d:x.d,k:x.k,t:x.t});if(!v)return;
+    say("amsg","Saving…");const r=await api({action:"edit",adminPin:ap,id:x.id,date:v.date,key:v.key,time:v.time});
+    say("amsg",r.ok?"Saved ✓":(r.error||"Could not save."));if(r.ok)$("vd").value=v.date;await fetchAll();await fetchAct();return}
+  if(!b||!(await ask("Delete this log?")))return;
+  const r=await api({action:"delete",adminPin:ap,id:b.dataset.id});if(!r.ok)say("amsg",r.error||"Could not delete.");await fetchAll();await fetchAct()};
+$("addLog").onclick=async()=>{
+  const sr=await api({action:"staff"});const names=sr.names||[];if(!names.length)return say("amsg",sr.error||"No employees found.");
+  const v=await logForm("Add a missing log",{d:$("vd").value,k:"ami",t:"08:00:00"},names);if(!v)return;
+  say("amsg","Saving…");const r=await api({action:"add",adminPin:ap,name:v.name,date:v.date,key:v.key,time:v.time});
+  say("amsg",r.ok?"Added ✓":(r.error||"Could not add."));if(r.ok)$("vd").value=v.date;await fetchAll();await fetchAct()};
+let acts=[],actF="All",actN=30;
+async function fetchAct(){const r=await api({action:"activity",adminPin:ap});if(r.ok){acts=r.items||[];drawAct()}else say("amsg",r.error||"Could not load the activity log.")}
+function drawAct(){
+  const groups={All:null,Edited:["Edited"],Added:["Added"],Deleted:["Deleted"],Replaced:["Replaced"]};
+  $("actF").innerHTML=Object.keys(groups).map(g=>`<button type="button" class="chip${g===actF?" on":""}" data-af="${g}">${g}</button>`).join("");
+  const L=acts.filter(x=>!groups[actF]||groups[actF].includes(x.action));
+  const cls={Edited:"bE",Added:"bA",Deleted:"bD",Replaced:"bR"};
+  $("actL").innerHTML=L.length?L.slice(0,actN).map(x=>`<div class="row" style="align-items:flex-start"><span><span class="bdg ${cls[x.action]||"bE"}">${esc(x.action)}</span> <b>${esc(x.emp)}</b> <span class="muted">· by ${esc(x.by)}</span><br><span class="muted">${esc(x.text)}</span><br><span class="muted" style="font-size:12px">${new Date(x.ts).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}</span></span></div>`).join(""):'<div class="muted">No activity yet.</div>';
+  $("actMore").hidden=L.length<=actN}
+$("actF").onclick=e=>{const b=e.target.closest("[data-af]");if(!b)return;actF=b.dataset.af;actN=30;drawAct()};
+$("actMore").onclick=()=>{actN+=30;drawAct()};
 async function dl(L,name,out){
   if(!L.length)return say(out,"Nothing to export yet.");
   if(typeof ExcelJS==="undefined")return say(out,"Excel library did not load. Check your internet.");
