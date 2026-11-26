@@ -190,28 +190,35 @@ $("vd").onchange=drawAdmin;
 function drawAdmin(){
   const vd=$("vd").value,L=all.filter(x=>x.d===vd).sort((a,b)=>a.n.localeCompare(b.n)||(a.ts-b.ts));
   $("list").innerHTML=L.length?L.map(x=>`<div class="row"><span><b>${esc(x.n)}</b><br><span class="muted">${LBL[x.k]||x.k}</span></span><b>${t12(x.t)}</b><button class="eb" data-id="${esc(x.id)}">Edit</button><button class="x" data-id="${esc(x.id)}">✕</button></div>`).join(""):'<div class="muted">No logs for this date.</div>'}
-function logForm(title,x,names){return new Promise(res=>{
+function logForm(title,x,names,onSave){return new Promise(res=>{
   const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:99";
   const kopts=A.map(([k,l])=>`<option value="${k}"${x.k===k?" selected":""}>${l}</option>`).join("");
   const nsel=names?`<label>Employee</label><select id="fN">${names.map(n=>`<option>${esc(n)}</option>`).join("")}</select>`:"";
-  o.innerHTML=`<div style="background:var(--card);color:var(--tx);border-radius:14px;padding:18px;max-width:340px;width:100%;max-height:90vh;overflow:auto"><p style="margin:0 0 4px;font-weight:600">${esc(title)}</p>${nsel}<label>Date</label><input type="date" id="fD" value="${x.d}"><label>Clock type</label><select id="fK">${kopts}</select><label>Time</label><input type="time" step="1" id="fT" value="${x.t}"><div id="fE" class="muted" style="color:var(--pri);margin-top:6px"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button class="sec" id="fC">Cancel</button><button id="fS">Save</button></div></div>`;
+  o.innerHTML=`<div style="background:var(--card);color:var(--tx);border-radius:14px;padding:18px;max-width:340px;width:100%;max-height:90vh;overflow:auto"><p style="margin:0 0 4px;font-weight:600">${esc(title)}</p>${nsel}<label>Date</label><input type="date" id="fD" value="${x.d}"><label>Clock type</label><select id="fK">${kopts}</select><label>Time</label><input type="time" step="1" id="fT" value="${x.t}"><div id="fE" style="color:#c62828;font-weight:600;margin-top:8px;font-size:14px"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button class="sec" id="fC">Cancel</button><button id="fS">Save</button></div></div>`;
   document.body.appendChild(o);
   o.querySelector("#fC").onclick=()=>{o.remove();res(null)};
-  o.querySelector("#fS").onclick=()=>{const v={date:o.querySelector("#fD").value,key:o.querySelector("#fK").value,time:o.querySelector("#fT").value,name:names?o.querySelector("#fN").value:""};
-    if(!v.date||!v.time){o.querySelector("#fE").textContent="Please fill in the date and time.";return}o.remove();res(v)}})}
+  o.querySelector("#fS").onclick=async()=>{const v={date:o.querySelector("#fD").value,key:o.querySelector("#fK").value,time:o.querySelector("#fT").value,name:names?o.querySelector("#fN").value:""};
+    const E=o.querySelector("#fE"),B=o.querySelector("#fS");
+    if(!v.date||!v.time){E.textContent="Please fill in the date and time.";return}
+    B.disabled=true;B.textContent="Saving…";E.textContent="";
+    const err=await onSave(v);
+    if(err){E.textContent=err;B.disabled=false;B.textContent="Save";return}
+    o.remove();res(true)}})}
 $("list").onclick=async e=>{
   const eb=e.target.closest(".eb"),b=e.target.closest(".x");
   if(eb){const x=all.find(z=>z.id===eb.dataset.id);if(!x)return;
-    const v=await logForm("Edit log - "+x.n,{d:x.d,k:x.k,t:x.t});if(!v)return;
-    say("amsg","Saving…");const r=await api({action:"edit",adminPin:ap,id:x.id,date:v.date,key:v.key,time:v.time});
-    say("amsg",r.ok?"Saved ✓":(r.error||"Could not save."));if(r.ok)$("vd").value=v.date;await fetchAll();await fetchAct();return}
+    const ok=await logForm("Edit log - "+x.n,{d:x.d,k:x.k,t:x.t},null,async v=>{
+      const r=await api({action:"edit",adminPin:ap,id:x.id,date:v.date,key:v.key,time:v.time});
+      if(!r.ok)return r.error||"Could not save.";$("vd").value=v.date;return null});
+    if(ok){say("amsg","Saved ✓");await fetchAll();await fetchAct()}return}
   if(!b||!(await ask("Delete this log?")))return;
   const r=await api({action:"delete",adminPin:ap,id:b.dataset.id});if(!r.ok)say("amsg",r.error||"Could not delete.");await fetchAll();await fetchAct()};
 $("addLog").onclick=async()=>{
   const sr=await api({action:"staff"});const names=sr.names||[];if(!names.length)return say("amsg",sr.error||"No employees found.");
-  const v=await logForm("Add a missing log",{d:$("vd").value,k:"ami",t:"08:00:00"},names);if(!v)return;
-  say("amsg","Saving…");const r=await api({action:"add",adminPin:ap,name:v.name,date:v.date,key:v.key,time:v.time});
-  say("amsg",r.ok?"Added ✓":(r.error||"Could not add."));if(r.ok)$("vd").value=v.date;await fetchAll();await fetchAct()};
+  const ok=await logForm("Add a missing log",{d:$("vd").value,k:"ami",t:"08:00:00"},names,async v=>{
+    const r=await api({action:"add",adminPin:ap,name:v.name,date:v.date,key:v.key,time:v.time});
+    if(!r.ok)return r.error||"Could not add.";$("vd").value=v.date;return null});
+  if(ok){say("amsg","Added ✓");await fetchAll();await fetchAct()}};
 let acts=[],actF="All",actN=30;
 async function fetchAct(){const r=await api({action:"activity",adminPin:ap});if(r.ok){acts=r.items||[];drawAct()}else say("amsg",r.error||"Could not load the activity log.")}
 function drawAct(){
