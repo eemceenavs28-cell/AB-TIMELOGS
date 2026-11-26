@@ -151,11 +151,12 @@ function route_(q) {
       if (!adminOk()) return { ok: false, error: "Wrong admin PIN" };
       const nd = String(q.date || ""), nt = normTime_(q.time), nk = String(q.key || "");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(nd) || !nt || KEYS.indexOf(nk) < 0) return { ok: false, error: "Please check the date, time and clock type." };
-      if (START_DATE && nd < START_DATE) return { ok: false, error: "Dates before " + START_DATE + " are not allowed." };
       const vals = L.getDataRange().getValues();
       let found = -1;
       for (let i = 1; i < vals.length; i++) { if (String(vals[i][0]) === q.id) { found = i + 1; break; } }
       if (found < 0) return { ok: false, error: "Log not found" };
+      // moving a log to a date before the start date is not allowed; editing the time of an older log is fine
+      if (START_DATE && nd < START_DATE && nd !== nd_(vals[found - 1][1], tz)) return { ok: false, error: "Dates before " + START_DATE + " are not allowed." };
       const name = String(vals[found - 1][2]), newId = nd + "|" + name + "|" + nk;
       if (newId !== q.id) {
         for (let i = 1; i < vals.length; i++) { if (String(vals[i][0]) === newId) return { ok: false, error: "This employee already has that clock type on that date." }; }
